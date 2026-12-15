@@ -1,69 +1,113 @@
-import Image from "next/image";
+import Link from "next/link";
+import Header from "./components/Header";
+import { prisma } from "@/lib/prisma";
+import { ArrowRight, MapPin, Search, Star } from "lucide-react";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const salons = await prisma.salon.findMany({
+    take: 3,
+    include: { services: { take: 1 } },
+    orderBy: { rating: "desc" },
+  });
+  const categories = await prisma.category.findMany({ take: 8 });
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main>
+      <Header />
+      <section className="relative min-h-[680px] overflow-hidden pt-20">
+        <div className="absolute inset-0">
+          <img
+            src="https://images.unsplash.com/photo-1562322140-8baeececf3df?auto=format&fit=crop&w=2000&q=90"
+            alt=""
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/20 to-transparent" />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div className="relative mx-auto flex min-h-[600px] max-w-[1380px] items-center px-5 lg:px-10">
+          <div className="max-w-[620px] text-white">
+            <p className="mb-5 text-xs font-bold uppercase tracking-[0.28em] text-[#e8ded2]">Votre beauté, votre salon</p>
+            <h1 className="font-display text-6xl leading-[0.92] font-semibold sm:text-7xl lg:text-[88px]">
+              Trouvez votre prochain coup de cœur.
+            </h1>
+            <p className="mt-7 max-w-lg text-lg text-white/85">Réservez les meilleurs professionnels de beauté près de chez vous, en quelques clics.</p>
+            <form action="/discover" className="mt-9 grid max-w-[690px] gap-2 rounded-2xl bg-white p-2 shadow-2xl sm:grid-cols-[1fr_1fr_auto]">
+              <label className="flex items-center gap-3 px-4 py-3 text-[#171717]">
+                <MapPin size={19} className="text-[#b66f67]" />
+                <input name="city" placeholder="Ville ou code postal" className="w-full outline-none" />
+              </label>
+              <label className="flex items-center gap-3 border-t px-4 py-3 text-[#171717] sm:border-l sm:border-t-0">
+                <Search size={19} className="text-[#b66f67]" />
+                <input name="q" placeholder="Prestation, salon..." className="w-full outline-none" />
+              </label>
+              <button className="rounded-xl bg-[#171717] px-7 py-4 font-semibold text-white transition hover:bg-[#b66f67]">Rechercher</button>
+            </form>
+          </div>
         </div>
-      </main>
-    </div>
+      </section>
+
+      <section id="categories" className="mx-auto max-w-[1380px] px-5 py-20 lg:px-10">
+        <div className="mb-9 flex items-end justify-between">
+          <div>
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-[#b66f67]">Explorer</p>
+            <h2 className="font-display text-4xl font-semibold sm:text-5xl">Vos envies, vos services</h2>
+          </div>
+          <Link href="/discover" className="hidden items-center gap-2 text-sm font-bold sm:flex">Tout voir <ArrowRight size={17} /></Link>
+        </div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {categories.map((category, index) => (
+            <Link key={category.id} href={`/discover?q=${encodeURIComponent(category.name)}`} className="group relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#e8ded2]">
+              <img
+                src={[
+                  "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e",
+                  "https://images.unsplash.com/photo-1599351431202-1e0f0137899a",
+                  "https://images.unsplash.com/photo-1487412947147-5cebf100ffc2",
+                  "https://images.unsplash.com/photo-1549236177-f9b0031756eb",
+                ][index % 4] + "?auto=format&fit=crop&w=700&q=85"}
+                alt=""
+                className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+              <p className="absolute bottom-5 left-5 right-5 text-lg font-semibold text-white">{category.name}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="bg-[#171717] py-20 text-white">
+        <div className="mx-auto max-w-[1380px] px-5 lg:px-10">
+          <div className="mb-9 flex items-end justify-between">
+            <div>
+              <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-[#d9a6a0]">Sélection du moment</p>
+              <h2 className="font-display text-4xl font-semibold sm:text-5xl">Les plus appréciés</h2>
+            </div>
+            <Link href="/discover" className="hidden items-center gap-2 text-sm font-bold sm:flex">Découvrir tous les salons <ArrowRight size={17} /></Link>
+          </div>
+          <div className="grid gap-5 md:grid-cols-3">
+            {salons.map((salon) => (
+              <Link href={`/salons/${salon.slug}`} key={salon.id} className="group overflow-hidden rounded-2xl bg-white text-[#171717]">
+                <div className="aspect-[5/3] overflow-hidden">
+                  <img src={salon.coverUrl ?? ""} alt={salon.name} className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+                </div>
+                <div className="p-5">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h3 className="font-display text-2xl font-bold">{salon.name}</h3>
+                      <p className="mt-1 flex items-center gap-1 text-sm text-black/55"><MapPin size={14} /> {salon.city}</p>
+                    </div>
+                    <p className="flex items-center gap-1 text-sm font-bold"><Star size={15} fill="#d9a6a0" className="text-[#d9a6a0]" /> {salon.rating}</p>
+                  </div>
+                  <div className="mt-5 flex items-center justify-between border-t border-black/8 pt-4">
+                    <p className="text-sm text-black/55">À partir de <strong className="text-[#171717]">{salon.services[0]?.price ?? 35} €</strong></p>
+                    <p className="text-xs font-bold uppercase tracking-wider">Voir le salon</p>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+    </main>
   );
 }
