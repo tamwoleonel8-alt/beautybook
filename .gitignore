@@ -43,3 +43,6 @@ next-env.d.ts
 # local database
 *.db
 *.db-journal
+
+# locally uploaded salon photos
+/public/uploads/

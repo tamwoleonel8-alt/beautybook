@@ -1,8 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: false,
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "32mb",
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {

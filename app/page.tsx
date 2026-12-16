@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const salons = await prisma.salon.findMany({
+    where: { verified: true },
     take: 3,
     include: { services: { take: 1 } },
     orderBy: { rating: "desc" },

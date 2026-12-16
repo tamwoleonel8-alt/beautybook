@@ -31,16 +31,16 @@ async function main() {
   });
 
   const salonData = [
-    { name: "Maison Éclat", city: "Paris", postalCode: "75011", address: "18 rue de Charonne, Paris", rating: 4.9, coverUrl: "https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1200&q=85" },
-    { name: "Atelier Noya", city: "Paris", postalCode: "75003", address: "42 rue du Temple, Paris", rating: 4.8, coverUrl: "https://images.unsplash.com/photo-1633681926022-84c23e8cb3f3?auto=format&fit=crop&w=1200&q=85" },
-    { name: "Studio Miroir", city: "Boulogne-Billancourt", postalCode: "92100", address: "7 avenue Jean-Baptiste Clément", rating: 4.7, coverUrl: "https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?auto=format&fit=crop&w=1200&q=85" },
+    { name: "Maison Éclat", city: "Paris", postalCode: "75011", address: "18 rue de Charonne, Paris", latitude: 48.8602, longitude: 2.3818, rating: 4.9, coverUrl: "https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1200&q=85" },
+    { name: "Atelier Noya", city: "Paris", postalCode: "75003", address: "42 rue du Temple, Paris", latitude: 48.8637, longitude: 2.3601, rating: 4.8, coverUrl: "https://images.unsplash.com/photo-1633681926022-84c23e8cb3f3?auto=format&fit=crop&w=1200&q=85" },
+    { name: "Studio Miroir", city: "Boulogne-Billancourt", postalCode: "92100", address: "7 avenue Jean-Baptiste Clément", latitude: 48.835, longitude: 2.2399, rating: 4.7, coverUrl: "https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?auto=format&fit=crop&w=1200&q=85" },
   ];
 
   for (const [index, data] of salonData.entries()) {
     const slug = data.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replaceAll(" ", "-");
     const salon = await prisma.salon.upsert({
       where: { slug },
-      update: {},
+      update: { latitude: data.latitude, longitude: data.longitude },
       create: {
         ...data,
         slug,

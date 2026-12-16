@@ -20,3 +20,18 @@ body {
 * { box-sizing: border-box; }
 button, input, select { font: inherit; }
 .font-display { font-family: var(--font-cormorant), Georgia, serif; }
+
+.beautybook-map-marker {
+  background: transparent;
+  border: 0;
+}
+
+.beautybook-map-marker__pin {
+  display: block;
+  width: 25px;
+  height: 25px;
+  border: 3px solid white;
+  border-radius: 9999px;
+  background: #b66f67;
+  box-shadow: 0 2px 9px rgb(23 23 23 / 35%);
+}

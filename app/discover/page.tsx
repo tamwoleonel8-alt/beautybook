@@ -2,6 +2,8 @@ import Link from "next/link";
 import Header from "../components/Header";
 import { prisma } from "@/lib/prisma";
 import { MapPin, Search, SlidersHorizontal, Star } from "lucide-react";
+import SalonMap from "./SalonMap";
+import { getFrenchTerritory } from "@/lib/french-territories";
 
 type Props = { searchParams: Promise<{ city?: string; q?: string }> };
 
@@ -9,14 +11,29 @@ export const dynamic = "force-dynamic";
 
 export default async function Discover({ searchParams }: Props) {
   const params = await searchParams;
-  const salons = await prisma.salon.findMany({
+  const matchingSalons = await prisma.salon.findMany({
     where: {
+      verified: true,
       AND: [
         params.city ? { OR: [{ city: { contains: params.city } }, { postalCode: { contains: params.city } }] } : {},
         params.q ? { OR: [{ name: { contains: params.q } }, { description: { contains: params.q } }, { services: { some: { name: { contains: params.q } } } }] } : {},
       ],
     },
     include: { services: { take: 1 } },
+  });
+  const salons = matchingSalons.filter((salon) => getFrenchTerritory(salon.postalCode) !== null);
+  const mapSalons = salons.flatMap((salon) => {
+    const territory = getFrenchTerritory(salon.postalCode);
+    if (salon.latitude === null || salon.longitude === null || !territory) return [];
+    return [{
+      slug: salon.slug,
+      name: salon.name,
+      city: salon.city,
+      postalCode: salon.postalCode,
+      latitude: salon.latitude,
+      longitude: salon.longitude,
+      territory,
+    }];
   });
 
   return (
@@ -36,7 +53,7 @@ export default async function Discover({ searchParams }: Props) {
             <button className="rounded-full bg-[#171717] px-5 text-sm font-bold text-white">Rechercher</button>
           </form>
         </div>
-        <div className="grid gap-8 lg:grid-cols-[1fr_420px]">
+        <div className="grid gap-8 lg:grid-cols-[1fr_500px]">
           <div>
             <div className="mb-5 flex items-center justify-between">
               <p className="text-sm text-black/55">{salons.length} professionnel{salons.length > 1 ? "s" : ""} trouvé{salons.length > 1 ? "s" : ""}</p>
@@ -63,9 +80,7 @@ export default async function Discover({ searchParams }: Props) {
               ))}
             </div>
           </div>
-          <div className="hidden min-h-[650px] overflow-hidden rounded-2xl lg:block">
-            <img src="https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=900&q=85" alt="Carte des salons" className="h-full w-full object-cover" />
-          </div>
+          <SalonMap salons={mapSalons} missingLocationCount={salons.length - mapSalons.length} />
         </div>
       </div>
     </main>
