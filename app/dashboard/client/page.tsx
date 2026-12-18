@@ -1,30 +1,18 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { revalidatePath } from "next/cache";
 import { getSession } from "@/app/lib/auth";
 import { CalendarDays, Heart, ReceiptText, UserRound } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { cancelBooking } from "@/app/salons/[slug]/actions";
+import NotificationsBell from "./NotificationsBell";
 
 export const dynamic = "force-dynamic";
-
-async function markNotificationRead(formData: FormData) {
-  "use server";
-  const notificationId = String(formData.get("notificationId") ?? "");
-  const user = await getSession();
-  if (!user) redirect("/login");
-  await prisma.notification.updateMany({
-    where: { id: notificationId, userId: user.id },
-    data: { read: true },
-  });
-  revalidatePath("/dashboard/client");
-}
 
 export default async function ClientDashboard({ searchParams }: { searchParams: Promise<{ booking?: string }> }) {
   const user = await getSession();
   if (!user) redirect("/login");
   if (user.role !== "CLIENT") redirect(`/dashboard/${user.role === "PROFESSIONAL" ? "pro" : "admin"}`);
-  const [bookings, favorites, notifications, { booking: bookingMessage }] = await Promise.all([
+  const [bookings, favorites, payments, notifications, { booking: bookingMessage }] = await Promise.all([
     prisma.booking.findMany({
       where: { clientId: user.id, status: "CONFIRMED", date: { gte: new Date() } },
       include: { salon: { select: { name: true, slug: true, address: true, city: true } }, service: true },
@@ -35,6 +23,12 @@ export default async function ClientDashboard({ searchParams }: { searchParams: 
       include: { salon: { select: { name: true, slug: true, city: true, coverUrl: true, rating: true } } },
       orderBy: { salon: { name: "asc" } },
     }),
+    prisma.payment.findMany({
+      where: { booking: { clientId: user.id } },
+      include: { booking: { include: { salon: { select: { name: true } }, service: { select: { name: true } } } } },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+    }),
     prisma.notification.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
@@ -42,26 +36,38 @@ export default async function ClientDashboard({ searchParams }: { searchParams: 
     }),
     searchParams,
   ]);
+  const cards = [
+    { label: "Réservations", icon: CalendarDays, href: "#reservations" },
+    { label: "Favoris", icon: Heart, href: "#favoris" },
+    { label: "Paiements", icon: ReceiptText, href: "#paiements" },
+    { label: "Profil", icon: UserRound, href: "#profil" },
+  ];
   return (
     <main className="min-h-screen bg-[#f4f3ef]">
       <header className="border-b border-black/5 bg-white">
         <div className="mx-auto flex h-20 max-w-[1380px] items-center justify-between px-5 lg:px-10">
           <Link href="/" className="font-display text-3xl font-bold">Beauty<span className="text-[#b66f67]">Book</span></Link>
-          <div className="rounded-full bg-[#171717] px-4 py-2 text-sm font-bold text-white">{user.name}</div>
+          <div className="flex items-center gap-3">
+            <NotificationsBell notifications={notifications.map((notification) => ({
+              ...notification,
+              createdAt: notification.createdAt.toISOString(),
+            }))} />
+            <div className="rounded-full bg-[#171717] px-4 py-2 text-sm font-bold text-white">{user.name}</div>
+          </div>
         </div>
       </header>
       <div className="mx-auto max-w-[1380px] px-5 py-10 lg:px-10">
         <p className="text-sm text-black/50">Bonjour,</p>
         <h1 className="mt-1 font-display text-5xl font-semibold">{user.name}</h1>
         <div className="mt-8 grid gap-4 md:grid-cols-4">
-          {[{ label: "Réservations", icon: CalendarDays }, { label: "Favoris", icon: Heart }, { label: "Paiements", icon: ReceiptText }, { label: "Profil", icon: UserRound }].map((item) => (
-            <button key={item.label} className="flex min-h-36 flex-col justify-between rounded-2xl bg-white p-6 text-left shadow-sm transition hover:-translate-y-1">
+          {cards.map((item) => (
+            <Link key={item.label} href={item.href} className="flex min-h-36 flex-col justify-between rounded-2xl bg-white p-6 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b66f67]">
               <item.icon size={22} className="text-[#b66f67]" />
               <span className="font-display text-2xl font-bold">{item.label}</span>
-            </button>
+            </Link>
           ))}
         </div>
-        <section className="mt-8 rounded-2xl bg-white p-6">
+        <section id="reservations" className="mt-8 scroll-mt-8 rounded-2xl bg-white p-6">
           <h2 className="font-display text-3xl font-semibold">Prochains rendez-vous</h2>
           {bookingMessage === "cancelled" && <p role="status" className="mt-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">Le rendez-vous a été annulé.</p>}
           {bookingMessage === "not-cancellable" && <p role="alert" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Ce rendez-vous ne peut plus être annulé depuis votre espace.</p>}
@@ -92,7 +98,7 @@ export default async function ClientDashboard({ searchParams }: { searchParams: 
           )}
         </section>
         <div className="mt-8 grid gap-8 lg:grid-cols-2">
-          <section className="rounded-2xl bg-white p-6">
+          <section id="favoris" className="scroll-mt-8 rounded-2xl bg-white p-6">
             <h2 className="font-display text-3xl font-semibold">Mes salons favoris</h2>
             {favorites.length === 0 ? (
               <p className="mt-5 rounded-xl border border-dashed border-black/15 py-10 text-center text-sm text-black/50">Ajoutez un salon à vos favoris depuis sa fiche.</p>
@@ -110,28 +116,36 @@ export default async function ClientDashboard({ searchParams }: { searchParams: 
               </div>
             )}
           </section>
-          <section className="rounded-2xl bg-white p-6">
-            <h2 className="font-display text-3xl font-semibold">Notifications</h2>
-            {notifications.length === 0 ? (
-              <p className="mt-5 rounded-xl border border-dashed border-black/15 py-10 text-center text-sm text-black/50">Aucune notification pour le moment.</p>
+          <section id="paiements" className="scroll-mt-8 rounded-2xl bg-white p-6">
+            <h2 className="font-display text-3xl font-semibold">Mes paiements</h2>
+            {payments.length === 0 ? (
+              <p className="mt-5 rounded-xl border border-dashed border-black/15 py-10 text-center text-sm text-black/50">Aucun paiement enregistré. Le paiement en ligne n’est pas encore disponible.</p>
             ) : (
               <div className="mt-5 space-y-3">
-                {notifications.map((notification) => (
-                  <article key={notification.id} className={`rounded-xl border p-4 ${notification.read ? "border-black/8" : "border-[#d9a6a0] bg-[#fffaf8]"}`}>
-                    <p className="font-semibold">{notification.title}</p>
-                    <p className="mt-1 text-sm leading-5 text-black/60">{notification.message}</p>
-                    {!notification.read && (
-                      <form action={markNotificationRead} className="mt-3">
-                        <input type="hidden" name="notificationId" value={notification.id} />
-                        <button type="submit" className="text-xs font-bold text-[#9b554f]">Marquer comme lue</button>
-                      </form>
-                    )}
+                {payments.map((payment) => (
+                  <article key={payment.id} className="rounded-xl border border-black/8 p-4">
+                    <p className="font-semibold">{payment.booking.service.name} · {payment.booking.salon.name}</p>
+                    <p className="mt-1 text-sm text-black/55">{new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "Europe/Paris" }).format(payment.createdAt)}</p>
+                    <p className="mt-2 text-sm font-bold">{new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(payment.amount)} · {payment.status}</p>
                   </article>
                 ))}
               </div>
             )}
           </section>
         </div>
+        <section id="profil" className="mt-8 scroll-mt-8 rounded-2xl bg-white p-6">
+          <h2 className="font-display text-3xl font-semibold">Mon profil</h2>
+          <dl className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div>
+              <dt className="text-sm text-black/50">Nom</dt>
+              <dd className="mt-1 font-semibold">{user.name}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-black/50">Adresse e-mail</dt>
+              <dd className="mt-1 font-semibold">{user.email}</dd>
+            </div>
+          </dl>
+        </section>
       </div>
     </main>
   );
