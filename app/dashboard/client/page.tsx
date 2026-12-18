@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { revalidatePath } from "next/cache";
 import { getSession } from "@/app/lib/auth";
 import { CalendarDays, Heart, ReceiptText, UserRound } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -7,15 +8,37 @@ import { cancelBooking } from "@/app/salons/[slug]/actions";
 
 export const dynamic = "force-dynamic";
 
+async function markNotificationRead(formData: FormData) {
+  "use server";
+  const notificationId = String(formData.get("notificationId") ?? "");
+  const user = await getSession();
+  if (!user) redirect("/login");
+  await prisma.notification.updateMany({
+    where: { id: notificationId, userId: user.id },
+    data: { read: true },
+  });
+  revalidatePath("/dashboard/client");
+}
+
 export default async function ClientDashboard({ searchParams }: { searchParams: Promise<{ booking?: string }> }) {
   const user = await getSession();
   if (!user) redirect("/login");
   if (user.role !== "CLIENT") redirect(`/dashboard/${user.role === "PROFESSIONAL" ? "pro" : "admin"}`);
-  const [bookings, { booking: bookingMessage }] = await Promise.all([
+  const [bookings, favorites, notifications, { booking: bookingMessage }] = await Promise.all([
     prisma.booking.findMany({
       where: { clientId: user.id, status: "CONFIRMED", date: { gte: new Date() } },
       include: { salon: { select: { name: true, slug: true, address: true, city: true } }, service: true },
       orderBy: { date: "asc" },
+    }),
+    prisma.favorite.findMany({
+      where: { userId: user.id },
+      include: { salon: { select: { name: true, slug: true, city: true, coverUrl: true, rating: true } } },
+      orderBy: { salon: { name: "asc" } },
+    }),
+    prisma.notification.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
+      take: 10,
     }),
     searchParams,
   ]);
@@ -68,6 +91,47 @@ export default async function ClientDashboard({ searchParams }: { searchParams: 
             </div>
           )}
         </section>
+        <div className="mt-8 grid gap-8 lg:grid-cols-2">
+          <section className="rounded-2xl bg-white p-6">
+            <h2 className="font-display text-3xl font-semibold">Mes salons favoris</h2>
+            {favorites.length === 0 ? (
+              <p className="mt-5 rounded-xl border border-dashed border-black/15 py-10 text-center text-sm text-black/50">Ajoutez un salon à vos favoris depuis sa fiche.</p>
+            ) : (
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                {favorites.map((favorite) => (
+                  <Link key={favorite.salonId} href={`/salons/${favorite.salon.slug}`} className="overflow-hidden rounded-xl border border-black/8">
+                    {favorite.salon.coverUrl && <img src={favorite.salon.coverUrl} alt={favorite.salon.name} className="h-28 w-full object-cover" />}
+                    <div className="p-4">
+                      <p className="font-semibold">{favorite.salon.name}</p>
+                      <p className="mt-1 text-xs text-black/50">{favorite.salon.city} · {favorite.salon.rating}/5</p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+          <section className="rounded-2xl bg-white p-6">
+            <h2 className="font-display text-3xl font-semibold">Notifications</h2>
+            {notifications.length === 0 ? (
+              <p className="mt-5 rounded-xl border border-dashed border-black/15 py-10 text-center text-sm text-black/50">Aucune notification pour le moment.</p>
+            ) : (
+              <div className="mt-5 space-y-3">
+                {notifications.map((notification) => (
+                  <article key={notification.id} className={`rounded-xl border p-4 ${notification.read ? "border-black/8" : "border-[#d9a6a0] bg-[#fffaf8]"}`}>
+                    <p className="font-semibold">{notification.title}</p>
+                    <p className="mt-1 text-sm leading-5 text-black/60">{notification.message}</p>
+                    {!notification.read && (
+                      <form action={markNotificationRead} className="mt-3">
+                        <input type="hidden" name="notificationId" value={notification.id} />
+                        <button type="submit" className="text-xs font-bold text-[#9b554f]">Marquer comme lue</button>
+                      </form>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       </div>
     </main>
   );

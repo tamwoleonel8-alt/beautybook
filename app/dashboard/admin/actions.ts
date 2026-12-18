@@ -46,6 +46,16 @@ export async function approveSalon(formData: FormData) {
     where: { id: salon.id },
     data: { verified: true, moderationReason: null, reviewedAt: new Date() },
   });
+  const owner = await prisma.salon.findUnique({ where: { id: salon.id }, select: { ownerId: true } });
+  if (owner) {
+    await prisma.notification.create({
+      data: {
+        userId: owner.ownerId,
+        title: "Salon approuvé",
+        message: "Votre salon a été approuvé et est maintenant visible dans BeautyBook.",
+      },
+    });
+  }
 
   refreshSalonListings(salon.slug);
   redirect("/dashboard/admin/salons?status=pending&approved=1");
@@ -69,6 +79,16 @@ export async function rejectSalon(formData: FormData) {
     where: { id: salon.id },
     data: { verified: false, moderationReason: parsed.data.reason, reviewedAt: new Date() },
   });
+  const owner = await prisma.salon.findUnique({ where: { id: salon.id }, select: { ownerId: true } });
+  if (owner) {
+    await prisma.notification.create({
+      data: {
+        userId: owner.ownerId,
+        title: "Salon refusé",
+        message: `Votre salon a été refusé. Motif : ${parsed.data.reason}`,
+      },
+    });
+  }
 
   refreshSalonListings(salon.slug);
   redirect("/dashboard/admin/salons?status=pending&rejected=1");

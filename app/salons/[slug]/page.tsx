@@ -1,10 +1,12 @@
 import Header from "../../components/Header";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { Clock3, Heart, MapPin, Share2, Star } from "lucide-react";
+import { Clock3, MapPin, Star } from "lucide-react";
 import { notFound } from "next/navigation";
 import { BOOKING_HORIZON_DAYS, getAvailableBookingStarts, getParisDateString, getParisDayBounds, getParisWeekday, isValidDateString, addCalendarDays } from "@/lib/booking-time";
-import { createBooking } from "./actions";
+import { createBooking, createReview } from "./actions";
+import { getSession } from "@/app/lib/auth";
+import SalonActions from "./SalonActions";
 
 export const dynamic = "force-dynamic";
 
@@ -25,18 +27,29 @@ export default async function SalonPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ service?: string; date?: string; booking?: string }>;
+  searchParams: Promise<{ service?: string; date?: string; booking?: string; review?: string }>;
 }) {
-  const [{ slug }, query] = await Promise.all([params, searchParams]);
+  const [{ slug }, query, user] = await Promise.all([params, searchParams, getSession()]);
   const salon = await prisma.salon.findUnique({
     where: { slug },
     include: {
       services: { orderBy: { name: "asc" } },
       categories: { include: { category: true } },
       photos: { orderBy: { position: "asc" } },
+      reviews: {
+        orderBy: { createdAt: "desc" },
+        include: { author: { select: { name: true } } },
+      },
     },
   });
   if (!salon || !salon.verified) notFound();
+  const isFavorite = user
+    ? await prisma.favorite.findUnique({
+        where: { userId_salonId: { userId: user.id, salonId: salon.id } },
+        select: { userId: true },
+      }) !== null
+    : false;
+  const hasReview = user ? salon.reviews.some((review) => review.authorId === user.id) : false;
 
   const today = getParisDateString(new Date());
   const requestedDate = query.date && isValidDateString(query.date) ? query.date : today;
@@ -76,10 +89,7 @@ export default async function SalonPage({
       <div className="mx-auto max-w-[1380px] px-5 pt-28 lg:px-10">
         <div className="relative aspect-[16/6] min-h-[360px] overflow-hidden rounded-3xl">
           <img src={salon.photos[0]?.url ?? salon.coverUrl ?? ""} alt={salon.name} className="h-full w-full object-cover" />
-          <div className="absolute inset-x-5 bottom-5 flex justify-end gap-2">
-            <button className="rounded-full bg-white p-3 shadow"><Share2 size={18} /></button>
-            <button className="rounded-full bg-white p-3 shadow"><Heart size={18} /></button>
-          </div>
+          <SalonActions slug={salon.slug} isFavorite={isFavorite} />
         </div>
         <div className="grid gap-10 pt-8 lg:grid-cols-[1fr_380px]">
           <div>
@@ -121,6 +131,43 @@ export default async function SalonPage({
                 </div>
               ))}
             </div>
+            <section className="mt-12">
+              <h2 className="font-display text-4xl font-semibold">Avis clients</h2>
+              {query.review === "success" && <p role="status" className="mt-5 rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-800">Votre avis a bien été publié.</p>}
+              {query.review === "exists" && <p role="alert" className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Vous avez déjà publié un avis pour ce salon.</p>}
+              {query.review === "invalid" && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-3 text-sm text-red-800">Votre avis doit contenir entre 10 et 1000 caractères et une note de 1 à 5.</p>}
+              {salon.reviews.length === 0 ? (
+                <p className="mt-5 rounded-xl border border-dashed border-black/15 py-8 text-center text-sm text-black/55">Aucun avis pour le moment.</p>
+              ) : (
+                <div className="mt-5 space-y-3">
+                  {salon.reviews.map((review) => (
+                    <article key={review.id} className="rounded-2xl border border-black/8 bg-white p-5">
+                      <div className="flex items-center justify-between gap-4">
+                        <p className="font-semibold">{review.author.name}</p>
+                        <p className="flex items-center gap-1 text-sm font-bold"><Star size={15} fill="#d9a6a0" className="text-[#d9a6a0]" /> {review.rating}/5</p>
+                      </div>
+                      <p className="mt-3 text-sm leading-6 text-black/65">{review.comment}</p>
+                    </article>
+                  ))}
+                </div>
+              )}
+              {user?.role === "CLIENT" && !hasReview && (
+                <form action={createReview.bind(null, salon.slug)} className="mt-5 rounded-2xl border border-black/8 bg-white p-5">
+                  <h3 className="font-display text-2xl font-semibold">Votre avis</h3>
+                  <label className="mt-4 block text-sm font-semibold">
+                    Note
+                    <select name="rating" required defaultValue="5" className="mt-2 rounded-xl border border-black/10 px-4 py-3">
+                      {[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating}/5</option>)}
+                    </select>
+                  </label>
+                  <label className="mt-4 block text-sm font-semibold">
+                    Commentaire
+                    <textarea name="comment" required minLength={10} maxLength={1000} rows={4} placeholder="Votre expérience avec ce salon..." className="mt-2 w-full rounded-xl border border-black/10 px-4 py-3" />
+                  </label>
+                  <button type="submit" className="mt-4 rounded-full bg-[#171717] px-5 py-3 text-sm font-bold text-white">Publier mon avis</button>
+                </form>
+              )}
+            </section>
           </div>
           <aside id="reservation" className="h-fit rounded-2xl border border-black/8 bg-white p-6 shadow-sm lg:sticky lg:top-28">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#b66f67]">Réservation</p>

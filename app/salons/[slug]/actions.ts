@@ -93,6 +93,20 @@ export async function createBooking(salonSlug: string, formData: FormData) {
       await transaction.bookingTimeBlock.createMany({
         data: timeBlocks.map((block) => ({ salonId: salon.id, startsAt: block, bookingId: booking.id })),
       });
+      await transaction.notification.createMany({
+        data: [
+          {
+            userId: user.id,
+            title: "Rendez-vous confirmé",
+            message: `Votre rendez-vous avec ${salon.name} est confirmé pour le ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(startsAt)}.`,
+          },
+          {
+            userId: salon.ownerId,
+            title: "Nouvelle réservation",
+            message: `${user.name} a réservé ${service.name} le ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(startsAt)}.`,
+          },
+        ],
+      });
     });
   } catch (error) {
     if (error instanceof SlotAlreadyTakenError) {
@@ -129,9 +143,87 @@ export async function cancelBooking(bookingId: string) {
   await prisma.$transaction([
     prisma.bookingTimeBlock.deleteMany({ where: { bookingId: booking.id } }),
     prisma.booking.update({ where: { id: booking.id }, data: { status: BookingStatus.CANCELLED } }),
+    prisma.notification.create({
+      data: {
+        userId: booking.clientId === user.id ? booking.salon.ownerId : booking.clientId,
+        title: "Réservation annulée",
+        message: `La réservation du ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(booking.date)} a été annulée.`,
+      },
+    }),
   ]);
   revalidatePath("/dashboard/client");
   revalidatePath("/dashboard/pro");
   revalidatePath(`/salons/${booking.salon.slug}`);
   redirect(booking.clientId === user.id ? "/dashboard/client?booking=cancelled" : "/dashboard/pro?booking=cancelled");
+}
+
+export async function toggleFavorite(salonSlug: string) {
+  const user = await getSession();
+  if (!user) redirect("/login");
+  if (user.role !== Role.CLIENT) redirect("/dashboard/pro");
+
+  const salon = await prisma.salon.findUnique({
+    where: { slug: salonSlug, verified: true },
+    select: { id: true },
+  });
+  if (!salon) return { favorite: false };
+
+  const existing = await prisma.favorite.findUnique({
+    where: { userId_salonId: { userId: user.id, salonId: salon.id } },
+  });
+  if (existing) {
+    await prisma.favorite.delete({ where: { userId_salonId: { userId: user.id, salonId: salon.id } } });
+    revalidatePath(`/salons/${salonSlug}`);
+    revalidatePath("/dashboard/client");
+    return { favorite: false };
+  }
+
+  await prisma.favorite.create({ data: { userId: user.id, salonId: salon.id } });
+  revalidatePath(`/salons/${salonSlug}`);
+  revalidatePath("/dashboard/client");
+  return { favorite: true };
+}
+
+export async function createReview(salonSlug: string, formData: FormData) {
+  const user = await getSession();
+  if (!user) redirect("/login");
+  if (user.role !== Role.CLIENT) redirect("/dashboard/pro");
+
+  const salon = await prisma.salon.findUnique({
+    where: { slug: salonSlug, verified: true },
+    include: { reviews: { select: { authorId: true } } },
+  });
+  if (!salon) redirect("/discover");
+
+  const existingReview = salon.reviews.find((review) => review.authorId === user.id);
+  if (existingReview) redirect(`/salons/${salonSlug}?review=exists`);
+
+  const rating = Number(formData.get("rating"));
+  const comment = String(formData.get("comment") ?? "").trim();
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5 || comment.length < 10 || comment.length > 1000) {
+    redirect(`/salons/${salonSlug}?review=invalid`);
+  }
+
+  await prisma.$transaction(async (transaction) => {
+    await transaction.review.create({
+      data: { rating, comment, authorId: user.id, salonId: salon.id },
+    });
+    const aggregate = await transaction.review.aggregate({
+      where: { salonId: salon.id },
+      _avg: { rating: true },
+      _count: { id: true },
+    });
+    await transaction.salon.update({
+      where: { id: salon.id },
+      data: {
+        rating: aggregate._avg.rating ?? 0,
+        reviewCount: aggregate._count.id,
+      },
+    });
+  });
+
+  revalidatePath(`/salons/${salonSlug}`);
+  revalidatePath("/discover");
+  revalidatePath("/");
+  redirect(`/salons/${salonSlug}?review=success`);
 }

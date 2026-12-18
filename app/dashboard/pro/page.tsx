@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { revalidatePath } from "next/cache";
 import { getSession } from "@/app/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { CalendarDays, Euro, Plus, Scissors, Users } from "lucide-react";
@@ -7,11 +8,23 @@ import { cancelBooking } from "@/app/salons/[slug]/actions";
 
 export const dynamic = "force-dynamic";
 
+async function markNotificationRead(formData: FormData) {
+  "use server";
+  const notificationId = String(formData.get("notificationId") ?? "");
+  const user = await getSession();
+  if (!user) redirect("/login");
+  await prisma.notification.updateMany({
+    where: { id: notificationId, userId: user.id },
+    data: { read: true },
+  });
+  revalidatePath("/dashboard/pro");
+}
+
 export default async function ProDashboard({ searchParams }: { searchParams: Promise<{ created?: string; booking?: string }> }) {
   const user = await getSession();
   if (!user) redirect("/login");
   if (user.role !== "PROFESSIONAL") redirect(`/dashboard/${user.role === "ADMIN" ? "admin" : "client"}`);
-  const [{ created, booking: bookingMessage }, salons, upcomingBookings] = await Promise.all([
+  const [{ created, booking: bookingMessage }, salons, upcomingBookings, notifications] = await Promise.all([
     searchParams,
     prisma.salon.findMany({ where: { ownerId: user.id }, include: { services: true, bookings: true } }),
     prisma.booking.findMany({
@@ -19,6 +32,11 @@ export default async function ProDashboard({ searchParams }: { searchParams: Pro
       include: { salon: { select: { name: true } }, client: { select: { name: true } }, service: true },
       orderBy: { date: "asc" },
       take: 20,
+    }),
+    prisma.notification.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
+      take: 10,
     }),
   ]);
   const stats = [
@@ -106,6 +124,27 @@ export default async function ProDashboard({ searchParams }: { searchParams: Pro
                   <form action={cancelBooking.bind(null, booking.id)}>
                     <button type="submit" className="rounded-full border border-red-200 px-4 py-2 text-xs font-bold text-red-700 hover:bg-red-50">Annuler la réservation</button>
                   </form>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+        <section className="mt-8 rounded-2xl bg-[#faf9f6] p-6 text-[#171717]">
+          <h2 className="font-display text-3xl font-semibold">Notifications</h2>
+          {notifications.length === 0 ? (
+            <p className="mt-5 rounded-xl border border-dashed border-black/15 py-10 text-center text-sm text-black/50">Aucune notification pour le moment.</p>
+          ) : (
+            <div className="mt-5 space-y-3">
+              {notifications.map((notification) => (
+                <article key={notification.id} className={`rounded-xl border p-4 ${notification.read ? "border-black/8" : "border-[#d9a6a0] bg-white"}`}>
+                  <p className="font-semibold">{notification.title}</p>
+                  <p className="mt-1 text-sm leading-5 text-black/60">{notification.message}</p>
+                  {!notification.read && (
+                    <form action={markNotificationRead} className="mt-3">
+                      <input type="hidden" name="notificationId" value={notification.id} />
+                      <button type="submit" className="text-xs font-bold text-[#9b554f]">Marquer comme lue</button>
+                    </form>
+                  )}
                 </article>
               ))}
             </div>
