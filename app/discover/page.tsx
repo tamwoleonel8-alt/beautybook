@@ -6,12 +6,16 @@ import { MapPin, Search, SlidersHorizontal, Star } from "lucide-react";
 import SalonMap from "./SalonMap";
 import { getFrenchTerritory } from "@/lib/french-territories";
 
-type Props = { searchParams: Promise<{ city?: string; q?: string }> };
+type Props = { searchParams: Promise<{ city?: string; q?: string; categories?: string }> };
 
 export const dynamic = "force-dynamic";
 
 export default async function Discover({ searchParams }: Props) {
   const params = await searchParams;
+  const selectedCategories = params.categories
+    ?.split("|")
+    .map((category) => category.trim())
+    .filter(Boolean) ?? [];
   const matchingSalons = await prisma.salon.findMany({
     where: {
       verified: true,
@@ -19,6 +23,12 @@ export default async function Discover({ searchParams }: Props) {
       AND: [
         params.city ? { OR: [{ city: { contains: params.city } }, { postalCode: { contains: params.city } }] } : {},
         params.q ? { OR: [{ name: { contains: params.q } }, { description: { contains: params.q } }, { services: { some: { active: true, name: { contains: params.q } } } }] } : {},
+        selectedCategories.length > 0 ? {
+          OR: [
+            { categories: { some: { category: { name: { in: selectedCategories } } } } },
+            { services: { some: { active: true, category: { name: { in: selectedCategories } } } } },
+          ],
+        } : {},
       ],
     },
     include: { services: { where: { active: true }, take: 1 } },

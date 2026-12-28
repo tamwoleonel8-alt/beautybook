@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import Header from "./components/Header";
 import { prisma } from "@/lib/prisma";
+import { HOME_CATEGORY_CARDS } from "@/lib/home-categories";
 import { ArrowRight, MapPin, Search, Star } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +14,6 @@ export default async function Home() {
     include: { services: { where: { active: true }, take: 1 } },
     orderBy: { rating: "desc" },
   });
-  const categories = await prisma.category.findMany({ take: 8 });
-
   return (
     <main>
       <Header />
@@ -60,23 +59,27 @@ export default async function Home() {
           </div>
           <Link href="/discover" className="hidden items-center gap-2 text-sm font-bold sm:flex">Tout voir <ArrowRight size={17} /></Link>
         </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {categories.map((category, index) => (
-            <Link key={category.id} href={`/discover?q=${encodeURIComponent(category.name)}`} className="group relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#e8ded2]">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+          {HOME_CATEGORY_CARDS.map((category) => (
+            <Link
+              key={category.name}
+              href={`/discover?categories=${encodeURIComponent(category.categories.join("|"))}`}
+              className="group relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#e8ded2]"
+            >
               <Image
-                src={[
-                  "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e",
-                  "https://images.unsplash.com/photo-1599351431202-1e0f0137899a",
-                  "https://images.unsplash.com/photo-1487412947147-5cebf100ffc2",
-                  "https://images.unsplash.com/photo-1549236177-f9b0031756eb",
-                ][index % 4] + "?auto=format&fit=crop&w=700&q=85"}
-                alt=""
+                src={`https://images.unsplash.com/${category.image}?auto=format&fit=crop&w=700&q=85`}
+                alt={"imageAlt" in category ? category.imageAlt : category.name}
                 fill
                 sizes="(max-width: 768px) 50vw, 25vw"
                 className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-              <p className="absolute bottom-5 left-5 right-5 text-lg font-semibold text-white">{category.name}</p>
+              <div className="absolute bottom-5 left-5 right-5 text-white">
+                <p className="text-lg font-semibold">{category.name}</p>
+                {"subtitle" in category && (
+                  <p className="mt-1 text-xs font-medium text-white/80">{category.subtitle}</p>
+                )}
+              </div>
             </Link>
           ))}
         </div>
