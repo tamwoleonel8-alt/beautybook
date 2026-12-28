@@ -19,7 +19,7 @@ export default async function Home() {
     <main>
       <Header />
       <section className="relative min-h-[680px] overflow-hidden pt-20">
-        <div className="absolute inset-0">
+        <div className="absolute inset-0 z-0">
           <Image
             src="https://images.unsplash.com/photo-1562322140-8baeececf3df?auto=format&fit=crop&w=2000&q=90"
             alt=""
@@ -28,9 +28,9 @@ export default async function Home() {
             sizes="100vw"
             className="h-full w-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/20 to-transparent" />
+          <div className="absolute inset-0 z-[1] bg-gradient-to-r from-black/55 via-black/20 to-transparent" />
         </div>
-        <div className="relative mx-auto flex min-h-[600px] max-w-[1380px] items-center px-5 lg:px-10">
+        <div className="relative z-10 mx-auto flex min-h-[600px] max-w-[1380px] items-center px-5 lg:px-10">
           <div className="max-w-[620px] text-white">
             <p className="mb-5 text-xs font-bold uppercase tracking-[0.28em] text-[#e8ded2]">Votre beauté, votre salon</p>
             <h1 className="font-display text-6xl leading-[0.92] font-semibold sm:text-7xl lg:text-[88px]">
