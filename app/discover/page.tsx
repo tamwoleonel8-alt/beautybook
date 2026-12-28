@@ -14,12 +14,13 @@ export default async function Discover({ searchParams }: Props) {
   const matchingSalons = await prisma.salon.findMany({
     where: {
       verified: true,
+      active: true,
       AND: [
         params.city ? { OR: [{ city: { contains: params.city } }, { postalCode: { contains: params.city } }] } : {},
-        params.q ? { OR: [{ name: { contains: params.q } }, { description: { contains: params.q } }, { services: { some: { name: { contains: params.q } } } }] } : {},
+        params.q ? { OR: [{ name: { contains: params.q } }, { description: { contains: params.q } }, { services: { some: { active: true, name: { contains: params.q } } } }] } : {},
       ],
     },
-    include: { services: { take: 1 } },
+    include: { services: { where: { active: true }, take: 1 } },
   });
   const salons = matchingSalons.filter((salon) => getFrenchTerritory(salon.postalCode) !== null);
   const mapSalons = salons.flatMap((salon) => {

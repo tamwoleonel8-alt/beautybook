@@ -30,10 +30,10 @@ export default async function SalonPage({
   searchParams: Promise<{ service?: string; date?: string; booking?: string; review?: string }>;
 }) {
   const [{ slug }, query, user] = await Promise.all([params, searchParams, getSession()]);
-  const salon = await prisma.salon.findUnique({
-    where: { slug },
+  const salon = await prisma.salon.findFirst({
+    where: { slug, verified: true, active: true },
     include: {
-      services: { orderBy: { name: "asc" } },
+      services: { where: { active: true }, orderBy: { name: "asc" } },
       categories: { include: { category: true } },
       photos: { orderBy: { position: "asc" } },
       reviews: {
@@ -42,7 +42,7 @@ export default async function SalonPage({
       },
     },
   });
-  if (!salon || !salon.verified) notFound();
+  if (!salon) notFound();
   const isFavorite = user
     ? await prisma.favorite.findUnique({
         where: { userId_salonId: { userId: user.id, salonId: salon.id } },

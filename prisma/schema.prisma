@@ -57,6 +57,7 @@ model Salon {
   coverUrl    String?
   rating      Float    @default(0)
   reviewCount Int      @default(0)
+  active      Boolean  @default(true)
   verified    Boolean  @default(false)
   moderationReason String?
   reviewedAt  DateTime?
@@ -112,6 +113,7 @@ model Service {
   price       Float
   duration    Int?
   imageUrl    String?
+  active      Boolean  @default(true)
   salonId     String
   categoryId  String?
   salon       Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)

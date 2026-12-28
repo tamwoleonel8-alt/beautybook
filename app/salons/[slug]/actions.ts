@@ -43,11 +43,11 @@ export async function createBooking(salonSlug: string, formData: FormData) {
   }
 
   const salon = await prisma.salon.findFirst({
-    where: { slug: salonSlug, verified: true },
+    where: { slug: salonSlug, verified: true, active: true },
     include: { weeklyAvailability: { where: { dayOfWeek: getParisWeekday(date) } } },
   });
   if (!salon) redirect("/discover");
-  const service = await prisma.service.findFirst({ where: { id: serviceId, salonId: salon.id } });
+  const service = await prisma.service.findFirst({ where: { id: serviceId, salonId: salon.id, active: true } });
   if (!service) redirect(`/salons/${salonSlug}?booking=invalid`);
 
   const durationMinutes = service.duration ?? salon.defaultBookingDuration;
@@ -162,8 +162,8 @@ export async function toggleFavorite(salonSlug: string) {
   if (!user) redirect("/login");
   if (user.role !== Role.CLIENT) redirect("/dashboard/pro");
 
-  const salon = await prisma.salon.findUnique({
-    where: { slug: salonSlug, verified: true },
+  const salon = await prisma.salon.findFirst({
+    where: { slug: salonSlug, verified: true, active: true },
     select: { id: true },
   });
   if (!salon) return { favorite: false };
@@ -189,8 +189,8 @@ export async function createReview(salonSlug: string, formData: FormData) {
   if (!user) redirect("/login");
   if (user.role !== Role.CLIENT) redirect("/dashboard/pro");
 
-  const salon = await prisma.salon.findUnique({
-    where: { slug: salonSlug, verified: true },
+  const salon = await prisma.salon.findFirst({
+    where: { slug: salonSlug, verified: true, active: true },
     include: { reviews: { select: { authorId: true } } },
   });
   if (!salon) redirect("/discover");
