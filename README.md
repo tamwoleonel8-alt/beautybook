@@ -23,6 +23,8 @@ Ouvrez http://localhost:3000.
 
 - `DATABASE_URL` : URL SQLite locale ou PostgreSQL en production.
 - `SESSION_SECRET` : secret aléatoire utilisé pour signer les cookies de session.
+- `GEMINI_API_KEY` : clé API Google AI Studio pour l’assistant BeautyBook.
+- `GEMINI_MODEL` : modèle Gemini utilisé, avec `gemini-2.5-flash` par défaut.
 
 Générez un secret avec :
 
