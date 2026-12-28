@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
+import { createSessionToken, sessionCookieOptions } from "@/app/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ async function register(formData: FormData) {
   if (exists) redirect("/register?error=Cette+adresse+est+déjà+utilisée");
   const user = await prisma.user.create({ data: { name, email, passwordHash: await bcrypt.hash(password, 10), role } });
   const cookieStore = await cookies();
-  cookieStore.set("beautybook_user", user.id, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 7 });
+  cookieStore.set("beautybook_session", createSessionToken(user.id), sessionCookieOptions);
   redirect(role === Role.PROFESSIONAL ? "/dashboard/pro" : "/dashboard/client");
 }
 

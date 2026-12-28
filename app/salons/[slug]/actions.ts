@@ -198,6 +198,12 @@ export async function createReview(salonSlug: string, formData: FormData) {
   const existingReview = salon.reviews.find((review) => review.authorId === user.id);
   if (existingReview) redirect(`/salons/${salonSlug}?review=exists`);
 
+  const completedBooking = await prisma.booking.findFirst({
+    where: { clientId: user.id, salonId: salon.id, status: BookingStatus.COMPLETED },
+    select: { id: true },
+  });
+  if (!completedBooking) redirect(`/salons/${salonSlug}?review=not-eligible`);
+
   const rating = Number(formData.get("rating"));
   const comment = String(formData.get("comment") ?? "").trim();
   if (!Number.isInteger(rating) || rating < 1 || rating > 5 || comment.length < 10 || comment.length > 1000) {

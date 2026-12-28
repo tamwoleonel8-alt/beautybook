@@ -1,8 +1,10 @@
 import Link from "next/link";
+import Image from "next/image";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { createSessionToken, sessionCookieOptions } from "@/app/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +17,7 @@ async function login(formData: FormData) {
     redirect("/login?error=Identifiants+incorrects");
   }
   const cookieStore = await cookies();
-  cookieStore.set("beautybook_user", user.id, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 7 });
+  cookieStore.set("beautybook_session", createSessionToken(user.id), sessionCookieOptions);
   redirect(user.role === "PROFESSIONAL" ? "/dashboard/pro" : user.role === "ADMIN" ? "/dashboard/admin" : "/dashboard/client");
 }
 
@@ -24,7 +26,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   return (
     <main className="grid min-h-screen lg:grid-cols-2">
       <div className="relative hidden overflow-hidden lg:block">
-        <img src="https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1400&q=90" alt="" className="h-full w-full object-cover" />
+        <Image src="https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1400&q=90" alt="" fill priority sizes="50vw" className="object-cover" />
         <div className="absolute inset-0 bg-black/20" />
       </div>
       <div className="flex items-center justify-center px-6 py-12">

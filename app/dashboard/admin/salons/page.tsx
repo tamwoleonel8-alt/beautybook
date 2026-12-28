@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Role } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { getSession } from "@/app/lib/auth";
@@ -96,9 +97,11 @@ export default async function AdminSalonsPage({
               <article key={salon.id} className="overflow-hidden rounded-2xl bg-white shadow-sm">
                 <div className="grid gap-1 sm:grid-cols-[1.2fr_1fr]">
                   {salon.photos[0]?.url || salon.coverUrl ? (
-                    <img
+                    <Image
                       src={salon.photos[0]?.url ?? salon.coverUrl ?? ""}
                       alt={`Établissement ${salon.name}`}
+                      width={800}
+                      height={560}
                       className="h-56 w-full object-cover sm:h-full"
                     />
                   ) : (
@@ -106,7 +109,7 @@ export default async function AdminSalonsPage({
                   )}
                   <div className="grid grid-cols-2 gap-1">
                     {salon.photos.slice(1, 5).map((photo, index) => (
-                      <img key={photo.id} src={photo.url} alt={`Réalisation ${index + 2} de ${salon.name}`} className="h-28 w-full object-cover sm:h-28" />
+                      <Image key={photo.id} src={photo.url} alt={`Réalisation ${index + 2} de ${salon.name}`} width={300} height={112} className="h-28 w-full object-cover sm:h-28" />
                     ))}
                   </div>
                 </div>

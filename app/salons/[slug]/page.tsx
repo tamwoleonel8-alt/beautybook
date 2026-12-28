@@ -1,5 +1,6 @@
 import Header from "../../components/Header";
 import Link from "next/link";
+import Image from "next/image";
 import { prisma } from "@/lib/prisma";
 import { Clock3, MapPin, Star } from "lucide-react";
 import { notFound } from "next/navigation";
@@ -50,6 +51,12 @@ export default async function SalonPage({
       }) !== null
     : false;
   const hasReview = user ? salon.reviews.some((review) => review.authorId === user.id) : false;
+  const completedBookingCount = user
+    ? await prisma.booking.count({
+        where: { clientId: user.id, salonId: salon.id, status: "COMPLETED" },
+      })
+    : 0;
+  const canReview = completedBookingCount > 0 && !hasReview;
 
   const today = getParisDateString(new Date());
   const requestedDate = query.date && isValidDateString(query.date) ? query.date : today;
@@ -88,7 +95,9 @@ export default async function SalonPage({
       <Header />
       <div className="mx-auto max-w-[1380px] px-5 pt-28 lg:px-10">
         <div className="relative aspect-[16/6] min-h-[360px] overflow-hidden rounded-3xl">
-          <img src={salon.photos[0]?.url ?? salon.coverUrl ?? ""} alt={salon.name} className="h-full w-full object-cover" />
+          {salon.photos[0]?.url || salon.coverUrl ? (
+            <Image src={salon.photos[0]?.url ?? salon.coverUrl ?? ""} alt={salon.name} fill priority sizes="100vw" className="object-cover" />
+          ) : null}
           <SalonActions slug={salon.slug} isFavorite={isFavorite} />
         </div>
         <div className="grid gap-10 pt-8 lg:grid-cols-[1fr_380px]">
@@ -110,7 +119,7 @@ export default async function SalonPage({
                 <h2 className="font-display text-4xl font-semibold">Réalisations</h2>
                 <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {salon.photos.map((photo, index) => (
-                    <img key={photo.id} src={photo.url} alt={`Réalisation ${index + 1} - ${salon.name}`} className="aspect-square w-full rounded-2xl object-cover" />
+                    <Image key={photo.id} src={photo.url} alt={`Réalisation ${index + 1} - ${salon.name}`} width={500} height={500} className="aspect-square w-full rounded-2xl object-cover" />
                   ))}
                 </div>
               </section>
@@ -136,6 +145,7 @@ export default async function SalonPage({
               {query.review === "success" && <p role="status" className="mt-5 rounded-xl bg-green-50 p-3 text-sm font-semibold text-green-800">Votre avis a bien été publié.</p>}
               {query.review === "exists" && <p role="alert" className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Vous avez déjà publié un avis pour ce salon.</p>}
               {query.review === "invalid" && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-3 text-sm text-red-800">Votre avis doit contenir entre 10 et 1000 caractères et une note de 1 à 5.</p>}
+              {query.review === "not-eligible" && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-3 text-sm text-red-800">Vous ne pouvez publier un avis qu’après un rendez-vous terminé dans ce salon.</p>}
               {salon.reviews.length === 0 ? (
                 <p className="mt-5 rounded-xl border border-dashed border-black/15 py-8 text-center text-sm text-black/55">Aucun avis pour le moment.</p>
               ) : (
@@ -151,7 +161,7 @@ export default async function SalonPage({
                   ))}
                 </div>
               )}
-              {user?.role === "CLIENT" && !hasReview && (
+              {user?.role === "CLIENT" && canReview && (
                 <form action={createReview.bind(null, salon.slug)} className="mt-5 rounded-2xl border border-black/8 bg-white p-5">
                   <h3 className="font-display text-2xl font-semibold">Votre avis</h3>
                   <label className="mt-4 block text-sm font-semibold">

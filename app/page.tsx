@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import Header from "./components/Header";
 import { prisma } from "@/lib/prisma";
 import { ArrowRight, MapPin, Search, Star } from "lucide-react";
@@ -19,9 +20,12 @@ export default async function Home() {
       <Header />
       <section className="relative min-h-[680px] overflow-hidden pt-20">
         <div className="absolute inset-0">
-          <img
+          <Image
             src="https://images.unsplash.com/photo-1562322140-8baeececf3df?auto=format&fit=crop&w=2000&q=90"
             alt=""
+            fill
+            priority
+            sizes="100vw"
             className="h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/20 to-transparent" />
@@ -59,7 +63,7 @@ export default async function Home() {
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {categories.map((category, index) => (
             <Link key={category.id} href={`/discover?q=${encodeURIComponent(category.name)}`} className="group relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#e8ded2]">
-              <img
+              <Image
                 src={[
                   "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e",
                   "https://images.unsplash.com/photo-1599351431202-1e0f0137899a",
@@ -67,6 +71,8 @@ export default async function Home() {
                   "https://images.unsplash.com/photo-1549236177-f9b0031756eb",
                 ][index % 4] + "?auto=format&fit=crop&w=700&q=85"}
                 alt=""
+                fill
+                sizes="(max-width: 768px) 50vw, 25vw"
                 className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
@@ -89,7 +95,9 @@ export default async function Home() {
             {salons.map((salon) => (
               <Link href={`/salons/${salon.slug}`} key={salon.id} className="group overflow-hidden rounded-2xl bg-white text-[#171717]">
                 <div className="aspect-[5/3] overflow-hidden">
-                  <img src={salon.coverUrl ?? ""} alt={salon.name} className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+                  {salon.coverUrl && (
+                    <Image src={salon.coverUrl} alt={salon.name} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover transition duration-700 group-hover:scale-105" />
+                  )}
                 </div>
                 <div className="p-5">
                   <div className="flex items-start justify-between">

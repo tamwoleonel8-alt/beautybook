@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import Header from "../components/Header";
 import { prisma } from "@/lib/prisma";
 import { MapPin, Search, SlidersHorizontal, Star } from "lucide-react";
@@ -64,7 +65,9 @@ export default async function Discover({ searchParams }: Props) {
               {salons.map((salon) => (
                 <Link key={salon.id} href={`/salons/${salon.slug}`} className="group overflow-hidden rounded-2xl border border-black/5 bg-white">
                   <div className="aspect-[16/10] overflow-hidden">
-                    <img src={salon.coverUrl ?? ""} alt={salon.name} className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+                    {salon.coverUrl && (
+                      <Image src={salon.coverUrl} alt={salon.name} fill sizes="(max-width: 1024px) 50vw, 500px" className="object-cover transition duration-700 group-hover:scale-105" />
+                    )}
                   </div>
                   <div className="p-5">
                     <div className="flex justify-between">

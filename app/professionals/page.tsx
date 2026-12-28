@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import Header from "../components/Header";
 import { ArrowRight, BarChart3, CalendarCheck, CreditCard } from "lucide-react";
 
@@ -14,7 +15,7 @@ export default function Professionals() {
           <Link href="/register" className="mt-8 inline-flex items-center gap-3 rounded-full bg-[#171717] px-7 py-4 font-bold text-white hover:bg-[#b66f67]">Créer mon profil <ArrowRight size={18} /></Link>
         </div>
         <div className="relative">
-          <img src="https://images.unsplash.com/photo-1633681926022-84c23e8cb3f3?auto=format&fit=crop&w=1000&q=90" alt="Salon professionnel" className="aspect-square w-full rounded-[40px] object-cover" />
+          <Image src="https://images.unsplash.com/photo-1633681926022-84c23e8cb3f3?auto=format&fit=crop&w=1000&q=90" alt="Salon professionnel" width={1000} height={1000} className="aspect-square w-full rounded-[40px] object-cover" />
         </div>
       </section>
       <section className="bg-[#171717] py-20 text-white">
